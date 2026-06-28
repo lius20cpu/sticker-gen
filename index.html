@@ -113,7 +113,7 @@
     </label>
     <div class="two">
       <label class="fld"><span class="lab">模型</span>
-        <select class="t" id="model"><option value="gpt-image-1.5">gpt-image-1.5（推薦）</option><option value="gpt-image-1">gpt-image-1</option></select></label>
+        <select class="t" id="model"><option value="gpt-image-2">gpt-image-2（臉最像·推薦）</option><option value="gpt-image-1.5">gpt-image-1.5（可透明）</option></select></label>
       <label class="fld"><span class="lab">品質</span>
         <select class="t" id="quality"><option value="medium">medium</option><option value="high">high</option><option value="low">low</option></select></label>
     </div>
@@ -140,6 +140,7 @@
     <p class="ptitle"><span class="n">3</span> 畫風與版面</p>
     <label class="fld"><span class="lab">畫風描述 <small>· 預設日系寫實插畫</small></span>
       <textarea class="t" id="style"></textarea></label>
+    <div class="row"><div class="lab">GPT-5.5 智慧下指令<small>先由 gpt-5.5 規劃精準提示詞</small></div><button class="tog" id="togPlan" aria-pressed="true"></button></div>
     <div class="row"><div class="lab">文字用程式疊上<small>可愛中文較準</small></div><button class="tog" id="togOverlay" aria-pressed="true"></button></div>
     <div class="row"><div class="lab">粗白邊（沿輪廓）<small>純黑底＋白邊貼圖風</small></div><button class="tog" id="togBorder" aria-pressed="true"></button></div>
   </div>
@@ -210,7 +211,7 @@ let tT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("sh
 // settings
 function loadSettings(){
   $("#style").value=localStorage.getItem("ps_style")||DEFAULT_STYLE;
-  $("#model").value=localStorage.getItem("ps_model")||"gpt-image-1.5";
+  $("#model").value=localStorage.getItem("ps_model")||"gpt-image-2";
   $("#quality").value=localStorage.getItem("ps_quality")||"medium";
   $("#proxy").value=localStorage.getItem("ps_proxy")||"";
   const rem=localStorage.getItem("ps_remember")==="1";$("#togRemember").setAttribute("aria-pressed",rem);
@@ -223,8 +224,9 @@ function persist(){
   else{localStorage.setItem("ps_remember","0");localStorage.removeItem("ps_key");}
 }
 ["style","model","quality","proxy","apiKey"].forEach(id=>{const el=$("#"+id);el&&el.addEventListener("change",persist);});
+$("#style").addEventListener("input",()=>{state.rows.forEach(r=>r.aiPrompt=null);});
 function bindTog(id,after){const el=$(id);el.addEventListener("click",()=>{const v=el.getAttribute("aria-pressed")!=="true";el.setAttribute("aria-pressed",v);after&&after(v);});}
-bindTog("#togOverlay");bindTog("#togBorder");bindTog("#togRemember",persist);
+bindTog("#togOverlay");bindTog("#togBorder");bindTog("#togPlan");bindTog("#togRemember",persist);
 $("#eye").addEventListener("click",()=>{const i=$("#apiKey");i.type=i.type==="password"?"text":"password";});
 $("#clearKey").addEventListener("click",()=>{$("#apiKey").value="";localStorage.removeItem("ps_key");toast("已清除金鑰");});
 
@@ -260,7 +262,7 @@ function renderList(){
   });
   $("#cnt").textContent=state.rows.length+" 張";
   list.querySelectorAll("[data-cap]").forEach(el=>el.addEventListener("input",e=>state.rows[+el.dataset.cap].caption=e.target.value));
-  list.querySelectorAll("[data-exp]").forEach(el=>el.addEventListener("input",e=>state.rows[+el.dataset.exp].expr=e.target.value));
+  list.querySelectorAll("[data-exp]").forEach(el=>el.addEventListener("input",e=>{const r=state.rows[+el.dataset.exp];r.expr=e.target.value;r.aiPrompt=null;}));
   list.querySelectorAll("[data-go]").forEach(el=>el.addEventListener("click",()=>genOne(+el.dataset.go,true)));
 }
 function esc(s){return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
@@ -271,11 +273,30 @@ $("#resetTxt").addEventListener("click",()=>{state.rows.forEach((r,i)=>r.caption
 function buildPrompt(expr){
   const style=$("#style").value.trim();
   const overlay=$("#togOverlay").getAttribute("aria-pressed")==="true";
-  let p=`${style}. Expression: ${expr||"smiling"}. Single die-cut chat sticker, character centered, plain solid black background.`;
+  let p=`${style}. It MUST clearly look like the same person as the reference photo: preserve their exact face, features, hairstyle and glasses. Expression: ${expr||"smiling"}. Single die-cut chat sticker, character centered, solid pure black background.`;
   p+=overlay?" Do not render any text.":"";
   return p;
 }
 function b64ToBlob(b64,type){const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type});}
+
+// ---- GPT-5.5 plans precise English prompts for all rows ----
+async function planAll(){
+  const key=$("#apiKey").value.trim();const proxy=$("#proxy").value.trim()||"/api/generate";
+  const style=$("#style").value.trim();const overlay=$("#togOverlay").getAttribute("aria-pressed")==="true";
+  const sys="You are a prompt engineer for an image model that EDITS a user's uploaded photo into chat stickers. Every prompt must make the result clearly the SAME real person as the reference photo (preserve exact face, features, hairstyle, glasses). Each sticker: upper-body, character centered, solid pure black background"+(overlay?", no text":"")+", no border. Reply with STRICT JSON only: an array of objects {\"i\":number,\"prompt\":string}. prompt in English, one per expression, concise but specific.";
+  const list=state.rows.map((r,i)=>`${i+1}: caption=\"${r.caption}\" expression=\"${r.expr}\"`).join("\n");
+  const user=`Base style/look: ${style}\n\nExpressions:\n${list}\n\nReturn a JSON array with exactly ${state.rows.length} items.`;
+  const payload={model:"gpt-5.5",messages:[{role:"system",content:sys},{role:"user",content:user}]};
+  const res=await fetch(proxy,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apiKey:key,mode:"plan",payload})});
+  const data=await res.json().catch(()=>null);
+  if(!res.ok)throw new Error(data?.error?.message||("規劃失敗 HTTP "+res.status));
+  let txt=data.choices?.[0]?.message?.content||"";
+  txt=txt.replace(/```json|```/g,"").trim();
+  const m=txt.match(/\[[\s\S]*\]/); if(m)txt=m[0];
+  let arr; try{arr=JSON.parse(txt);}catch{throw new Error("gpt-5.5 回傳格式無法解析");}
+  arr.forEach(o=>{const idx=(o.i||0)-1; if(state.rows[idx]&&o.prompt)state.rows[idx].aiPrompt=String(o.prompt);});
+}
+function imgBackgroundFor(model){ return model.startsWith("gpt-image-1") ? "transparent" : undefined; }
 
 async function genOne(i,single){
   const row=state.rows[i];if(!row)return;
@@ -284,7 +305,13 @@ async function genOne(i,single){
   const thumb=document.querySelector(`[data-thumb="${i}"]`);
   row.error=null;if(thumb)thumb.insertAdjacentHTML("beforeend",'<span class="spin"></span>');
   try{
-    const payload={model:$("#model").value,prompt:buildPrompt(row.expr),size:"1024x1536",quality:$("#quality").value,background:"transparent",output_format:"png",n:1};
+    if(single && $("#togPlan").getAttribute("aria-pressed")==="true" && !row.aiPrompt){
+      try{ await planAll(); }catch(e){ /* fall back to local prompt */ }
+    }
+    const model=$("#model").value;
+    const prompt=row.aiPrompt||buildPrompt(row.expr);
+    const payload={model,prompt,size:"1024x1536",quality:$("#quality").value,output_format:"png",n:1};
+    const bg=imgBackgroundFor(model); if(bg)payload.background=bg;
     const proxy=$("#proxy").value.trim()||"/api/generate";
     const res=await fetch(proxy,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apiKey:key,mode:"edit",imageB64:state.photoB64,payload})});
     const data=await res.json().catch(()=>({error:{message:"回傳非 JSON（代理正確嗎？）"}}));
@@ -293,9 +320,9 @@ async function genOne(i,single){
     const raw=b64ToBlob(b64,"image/png");
     const overlay=$("#togOverlay").getAttribute("aria-pressed")==="true";
     const sticker=await processSticker(raw, overlay?row.caption:null, PALETTE[i%PALETTE.length]);
-    row.sticker=sticker; // transparent bordered sticker canvas
+    row.sticker=sticker;
     if(row.url)URL.revokeObjectURL(row.url);
-    row.url=await canvasTileURL(sticker); // black tile preview
+    row.url=await canvasTileURL(sticker);
   }catch(e){row.error=(e&&e.message)||"生成失敗";if(single)toast("⚠ "+row.error);}
   finally{renderList();}
 }
@@ -304,6 +331,10 @@ $("#genAll").addEventListener("click",async()=>{
   if(!$("#apiKey").value.trim()){toast("請先填 API Key");return;}
   if(!state.photoB64){toast("請先上傳照片");return;}
   const btn=$("#genAll");btn.disabled=true;const old=btn.innerHTML;$("#progWrap").style.display="block";$("#prog").style.width="0%";
+  if($("#togPlan").getAttribute("aria-pressed")==="true"){
+    btn.innerHTML='<span class="spin" style="position:static"></span>GPT-5.5 規劃中…';
+    try{ await planAll(); }catch(e){ toast("⚠ 規劃失敗，改用內建提示詞"); }
+  }
   for(let i=0;i<state.rows.length;i++){
     btn.innerHTML=`<span class="spin" style="position:static"></span>生成中 ${i+1}/${state.rows.length}`;
     await genOne(i,false);$("#prog").style.width=Math.round((i+1)/state.rows.length*100)+"%";
@@ -320,19 +351,31 @@ const TILE_W=460,TILE_H=560; // portrait cell
 async function processSticker(blob, caption, color){
   const img=await blobToImage(blob);const W=img.naturalWidth,H=img.naturalHeight;
   const c=document.createElement("canvas");c.width=W;c.height=H;const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+  let id=ctx.getImageData(0,0,W,H);let d=id.data;
+  // if image is opaque (e.g. gpt-image-2 returns black bg, no alpha), key out border-connected near-black -> transparent
+  let opaque=true; for(let p=3;p<d.length;p+=4*131){ if(d[p]<250){opaque=false;break;} }
+  if(opaque){ floodTransparentBlack(d,W,H,60); ctx.putImageData(id,0,0); }
   // trim non-transparent
-  const d=ctx.getImageData(0,0,W,H).data;let mnx=W,mny=H,mxx=-1,mxy=-1;
+  d=ctx.getImageData(0,0,W,H).data;let mnx=W,mny=H,mxx=-1,mxy=-1;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(d[(y*W+x)*4+3]>14){if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y;}}
   if(mxx<0){mnx=0;mny=0;mxx=W-1;mxy=H-1;}
   const bw=mxx-mnx+1,bh=mxy-mny+1;
   let art=document.createElement("canvas");art.width=bw;art.height=bh;art.getContext("2d").drawImage(c,mnx,mny,bw,bh,0,0,bw,bh);
-  // white die-cut border via silhouette stamping
   const border=$("#togBorder").getAttribute("aria-pressed")==="true";
   let st=art;
   if(border){const b=Math.max(6,Math.round(Math.max(bw,bh)*0.035));st=addBorder(art,b);}
-  // caption overlay
   if(caption&&caption.trim())drawCaption(st,caption.trim(),color);
   return st;
+}
+// remove the solid black background (border-connected) by setting alpha 0, keeping interior darks
+function floodTransparentBlack(d,w,h,tol){
+  const seen=new Uint8Array(w*h);const stack=[];
+  const isBg=p=>{const i=p*4;return (d[i]+d[i+1]+d[i+2])<=tol;};
+  const push=p=>{if(!seen[p]&&isBg(p)){seen[p]=1;stack.push(p);}};
+  for(let x=0;x<w;x++){push(x);push((h-1)*w+x);}
+  for(let y=0;y<h;y++){push(y*w);push(y*w+w-1);}
+  while(stack.length){const p=stack.pop();const x=p%w,y=(p/w)|0;d[p*4+3]=0;
+    if(x>0)push(p-1);if(x<w-1)push(p+1);if(y>0)push(p-w);if(y<h-1)push(p+w);}
 }
 function whiteSil(src){const c=document.createElement("canvas");c.width=src.width;c.height=src.height;const x=c.getContext("2d");x.drawImage(src,0,0);x.globalCompositeOperation="source-in";x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);return c;}
 function addBorder(art,b){
