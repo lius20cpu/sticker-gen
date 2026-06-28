@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>照片貼圖生成 · 16 表情</title>
+<meta name="theme-color" content="#6c5ce7" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="照片貼圖" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root{--paper:#eceae3;--ink:#16181a;--acc:#6c5ce7;--acc-deep:#4e3fd0;--mat:#0b0b0d;
+    --line:#d8d4ca;--muted:#7c7a72;--card:#fbfaf6;--ok:#1f9d57;--err:#e23b4e;--ease:cubic-bezier(.22,1,.36,1);}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;}
+  body{font-family:"Space Grotesk","Noto Sans TC",system-ui,sans-serif;background:var(--paper);color:var(--ink);min-height:100dvh;padding-bottom:calc(env(safe-area-inset-bottom) + 40px);}
+  .mono{font-family:"Space Mono",monospace;}
+  header{padding:calc(env(safe-area-inset-top) + 20px) 20px 4px;}
+  .kicker{font:700 11px/1 "Space Mono",monospace;letter-spacing:.24em;color:var(--acc-deep);text-transform:uppercase;}
+  h1{font:700 28px/1.05 "Space Grotesk","Noto Sans TC",sans-serif;margin:9px 0 4px;letter-spacing:-.5px;}
+  .lede{font-size:13.5px;color:var(--muted);margin:0;font-weight:500;}
+  main{padding:14px 16px 0;max-width:580px;margin:0 auto;}
+  .panel{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;}
+  .ptitle{font:700 13px "Space Mono",monospace;letter-spacing:.03em;color:var(--muted);text-transform:uppercase;margin:0 0 12px;display:flex;align-items:center;gap:8px;}
+  .ptitle .n{width:20px;height:20px;border-radius:6px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 11px "Space Mono";}
+  label.fld{display:block;margin-bottom:12px;}label.fld:last-child{margin-bottom:0;}
+  label.fld .lab{font:600 14px "Noto Sans TC";display:block;margin-bottom:6px;}
+  label.fld .lab small{color:var(--muted);font-weight:500;}
+  input.t,textarea.t,select.t{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font:500 14px "Noto Sans TC";background:#fff;color:var(--ink);}
+  textarea.t{resize:vertical;min-height:70px;line-height:1.5;}
+  .keyrow{display:flex;gap:8px;}.keyrow input{flex:1;font-family:"Space Mono",monospace;font-size:13px;}
+  .iconbtn{border:1.5px solid var(--line);background:#fff;border-radius:12px;width:46px;display:grid;place-items:center;cursor:pointer;}
+  .iconbtn svg{width:18px;height:18px;stroke:var(--ink);stroke-width:2;fill:none;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);}
+  .row:last-child{border-bottom:0;}
+  .row .lab{font:600 15px "Noto Sans TC";}.row .lab small{display:block;font:500 12px "Noto Sans TC";color:var(--muted);margin-top:2px;}
+  .tog{position:relative;width:50px;height:30px;border-radius:999px;background:#cfccc2;border:0;cursor:pointer;transition:.2s;flex:0 0 auto;}
+  .tog::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s var(--ease);box-shadow:0 1px 3px rgba(0,0,0,.25);}
+  .tog[aria-pressed="true"]{background:var(--acc);}.tog[aria-pressed="true"]::after{transform:translateX(20px);}
+  .note{background:rgba(108,92,231,.08);border:1px solid rgba(108,92,231,.25);color:#3d3470;border-radius:12px;padding:10px 12px;font:500 12.5px/1.55 "Noto Sans TC";margin-top:8px;}
+  .note b{color:var(--acc-deep);}
+
+  /* photo dropzone */
+  .drop{position:relative;border:2px dashed #b9b4a6;border-radius:16px;background:#fff;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:22px;cursor:pointer;overflow:hidden;}
+  .drop.drag{border-color:var(--acc);}
+  .drop svg{width:34px;height:34px;stroke:var(--acc);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+  .drop b{font:600 15px "Noto Sans TC";}
+  .drop span{font-size:12px;color:var(--muted);}
+  .photoPrev{display:flex;align-items:center;gap:12px;}
+  .photoPrev img{width:84px;height:84px;border-radius:14px;object-fit:cover;border:1.5px solid var(--line);}
+  .photoPrev .meta{font:600 13px "Noto Sans TC";}
+  .photoPrev .meta small{display:block;color:var(--muted);font-weight:500;margin-top:3px;}
+
+  /* sticker rows */
+  .srow{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);}
+  .srow:last-child{border-bottom:0;}
+  .thumb{width:52px;height:52px;border-radius:11px;border:1.5px solid var(--line);overflow:hidden;display:grid;place-items:center;background:#000;flex:0 0 auto;position:relative;}
+  .thumb img{width:100%;height:100%;object-fit:contain;}
+  .thumb .ph{font:700 11px "Space Mono";color:#5a5a5a;}
+  .spin{position:absolute;width:18px;height:18px;border:2.5px solid rgba(108,92,231,.35);border-top-color:var(--acc);border-radius:50%;animation:sp .7s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg);}}
+  .srow .ed{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .srow .cap{font:700 14px "Noto Sans TC";border:1.5px solid var(--line);border-radius:9px;padding:6px 9px;background:#fff;width:100%;}
+  .srow .exp{font:500 12px "Noto Sans TC";border:1px solid var(--line);border-radius:9px;padding:5px 9px;background:#fff;color:#555;width:100%;}
+  .mini{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:7px 9px;font:700 12px "Noto Sans TC";cursor:pointer;white-space:nowrap;}
+  .mini.go{background:var(--acc);border-color:var(--acc-deep);color:#fff;}
+  .mini:active{transform:scale(.95);}
+  .err{font:600 11px "Noto Sans TC";color:var(--err);}
+  .listhead{display:flex;gap:8px;align-items:center;margin-bottom:6px;}
+  .chipbtn{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:700 12px "Noto Sans TC";cursor:pointer;}
+  .chipbtn:active{transform:scale(.96);}
+
+  .btn{width:100%;border:0;border-radius:15px;padding:17px;cursor:pointer;font:700 16px "Noto Sans TC";display:flex;align-items:center;justify-content:center;gap:9px;transition:.15s var(--ease);}
+  .btn:active{transform:scale(.98);}
+  .btn.primary{background:var(--acc);color:#fff;}.btn.primary:active{background:var(--acc-deep);}
+  .btn.dark{background:var(--ink);color:var(--paper);}
+  .btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink);}
+  .btn svg{width:20px;height:20px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+  .btn[disabled]{opacity:.5;pointer-events:none;}
+  .prog{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin:12px 0 4px;}
+  .prog>div{height:100%;background:var(--acc);width:0;transition:width .3s var(--ease);}
+
+  /* sheet preview */
+  #sheetWrap{display:none;}
+  #sheetWrap img{width:100%;border-radius:14px;border:1.5px solid var(--line);display:block;background:#000;}
+  .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,20px);background:var(--ink);color:var(--paper);font:600 14px "Noto Sans TC";padding:11px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.26s var(--ease);z-index:60;max-width:90vw;text-align:center;}
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  details>summary{cursor:pointer;font:600 13px "Noto Sans TC";color:var(--muted);list-style:none;}
+  details>summary::-webkit-details-marker{display:none;}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important;}}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">Photo → Sticker Sheet</div>
+  <h1>照片貼圖生成</h1>
+  <p class="lede">上傳本人照片 → 日系寫實插畫風 → 16 種可愛表情，4×4 純黑底貼圖表</p>
+</header>
+
+<main>
+  <!-- 1. key -->
+  <div class="panel">
+    <p class="ptitle"><span class="n">1</span> API 金鑰與模型</p>
+    <label class="fld"><span class="lab">OpenAI API Key <small>· 只存在你的瀏覽器</small></span>
+      <div class="keyrow"><input class="t" id="apiKey" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+        <button class="iconbtn" id="eye"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    </label>
+    <div class="two">
+      <label class="fld"><span class="lab">模型</span>
+        <select class="t" id="model"><option value="gpt-image-1.5">gpt-image-1.5（推薦）</option><option value="gpt-image-1">gpt-image-1</option></select></label>
+      <label class="fld"><span class="lab">品質</span>
+        <select class="t" id="quality"><option value="medium">medium</option><option value="high">high</option><option value="low">low</option></select></label>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="tog" id="togRemember" aria-pressed="false"></button>
+      <span style="font:600 13px 'Noto Sans TC';">在這台裝置記住金鑰</span>
+      <button class="mini" id="clearKey" style="margin-left:auto;color:var(--err);border-color:#f0c5cc;">清除</button>
+    </div>
+    <div class="note">用<b>照片生成（edits）</b>需 medium/high 品質才穩。GPT Image 模型可能需先完成 OpenAI <b>組織驗證</b>，且每張圖<b>計費</b>（16 張 = 16 次）。</div>
+  </div>
+
+  <!-- 2. photo -->
+  <div class="panel">
+    <p class="ptitle"><span class="n">2</span> 上傳照片</p>
+    <div class="drop" id="drop">
+      <svg viewBox="0 0 24 24"><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="9" cy="8" r="2"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>
+      <b>選擇或拖入人物照片</b><span>清晰正面、單人臉最佳 · JPG/PNG</span>
+    </div>
+    <input id="file" type="file" accept="image/*" style="display:none" />
+  </div>
+
+  <!-- 3. style -->
+  <div class="panel">
+    <p class="ptitle"><span class="n">3</span> 畫風與版面</p>
+    <label class="fld"><span class="lab">畫風描述 <small>· 預設日系寫實插畫</small></span>
+      <textarea class="t" id="style"></textarea></label>
+    <div class="row"><div class="lab">文字用程式疊上<small>可愛中文較準</small></div><button class="tog" id="togOverlay" aria-pressed="true"></button></div>
+    <div class="row"><div class="lab">粗白邊（沿輪廓）<small>純黑底＋白邊貼圖風</small></div><button class="tog" id="togBorder" aria-pressed="true"></button></div>
+  </div>
+
+  <!-- 4. stickers -->
+  <div class="panel">
+    <p class="ptitle"><span class="n">4</span> 16 種表情 <span id="cnt" class="mono" style="margin-left:auto;color:var(--acc-deep);"></span></p>
+    <div class="listhead">
+      <button class="chipbtn" id="rand">🎲 隨機文字</button>
+      <button class="chipbtn" id="resetTxt">回預設</button>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <button class="btn primary" id="genAll"><svg viewBox="0 0 24 24"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5z"/></svg>開始生成 16 張</button>
+  <div class="prog" id="progWrap" style="display:none;"><div id="prog"></div></div>
+
+  <!-- result -->
+  <div id="sheetWrap" class="panel" style="margin-top:14px;">
+    <p class="ptitle"><span class="n">✓</span> 4×4 貼圖表</p>
+    <img id="sheetImg" alt="貼圖表" />
+    <div style="height:12px"></div>
+    <button class="btn dark" id="dlSheet"><svg viewBox="0 0 24 24"><path d="M12 4v11M12 15l-4-4M12 15l4-4M5 19h14"/></svg>下載整張貼圖表 PNG</button>
+    <div style="height:10px"></div>
+    <button class="btn ghost" id="dlZip"><svg viewBox="0 0 24 24"><path d="M12 4v11M12 15l-4-4M12 15l4-4M5 19h14"/></svg>下載 16 張單圖 ZIP</button>
+  </div>
+
+  <details class="panel" style="margin-top:14px;">
+    <summary>部署說明（為什麼要 Cloudflare Pages）</summary>
+    <div style="font:500 13px/1.6 'Noto Sans TC';color:#555;margin-top:8px;">
+      OpenAI API 不允許瀏覽器直接呼叫（CORS）。本包附代理函式 <code class="mono">functions/api/generate.js</code>，會把照片以 edits 端點轉發到 OpenAI。把整個資料夾上傳 Cloudflare Pages 即可；file:// 直接開無法生成。
+      <label class="fld" style="margin-top:10px;"><span class="lab">代理網址（進階，留空用 /api/generate）</span>
+        <input class="t mono" id="proxy" placeholder="/api/generate" spellcheck="false" /></label>
+    </div>
+  </details>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const PALETTE=["#ff5a8a","#ff8c42","#36b3a8","#6c8cff","#b06cff","#f0a500","#ff6b6b","#3fa34d"];
+const DEFAULT_STYLE="Japanese semi-realistic anime illustration of this exact person, keep their face, hairstyle and features clearly recognizable, soft cel shading, clean lineart, big expressive cute eyes, upper-body chat sticker, character centered, plain solid black background, no text, no border";
+// [caption, expression]
+const DEFAULTS=[
+  ["謝謝","smiling gratefully with both palms pressed together"],
+  ["哭哭","teary eyes, crying cutely with a trembling lip"],
+  ["想睡","very sleepy, half-closed droopy eyes, yawning"],
+  ["驚訝","shocked, wide eyes and open mouth, both hands on cheeks"],
+  ["困惑","confused, head tilted with a puzzled look"],
+  ["開動囉","happily eating a snack with full cheeks"],
+  ["哼!","sulking, puffed cheeks, looking away pouting"],
+  ["啾咪","acting cute, one eye wink and a peace sign by the face"],
+  ["愛你","blowing a kiss with a little heart"],
+  ["加油!","cheering with both fists raised, determined smile"],
+  ["OK啦","making an OK sign, confident grin"],
+  ["不要~","pouting and shaking head no, hands raised"],
+  ["好棒棒","clapping hands, delighted bright smile"],
+  ["晚安","sleepy gentle wave goodnight"],
+  ["嘿嘿","mischievous giggle, hand over mouth"],
+  ["抱抱","arms open wide for a warm hug"],
+];
+const RANDOM_POOL=["謝謝啦~","嗚嗚","想睡了","蛤?!","咦?","開動囉","哼!","啾咪♥","愛你唷","加油!","OK啦","不要~","好棒棒","晚安~","嘿嘿","抱一個","耶!","嘻嘻","拜託","乖乖","么么噠","衝啊","收到","好喔"];
+const state={rows:[],photoB64:null,photoURL:null};
+
+let tT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(tT);tT=setTimeout(()=>t.classList.remove("show"),2600);}
+
+// settings
+function loadSettings(){
+  $("#style").value=localStorage.getItem("ps_style")||DEFAULT_STYLE;
+  $("#model").value=localStorage.getItem("ps_model")||"gpt-image-1.5";
+  $("#quality").value=localStorage.getItem("ps_quality")||"medium";
+  $("#proxy").value=localStorage.getItem("ps_proxy")||"";
+  const rem=localStorage.getItem("ps_remember")==="1";$("#togRemember").setAttribute("aria-pressed",rem);
+  if(rem)$("#apiKey").value=localStorage.getItem("ps_key")||"";
+}
+function persist(){
+  localStorage.setItem("ps_style",$("#style").value);localStorage.setItem("ps_model",$("#model").value);
+  localStorage.setItem("ps_quality",$("#quality").value);localStorage.setItem("ps_proxy",$("#proxy").value.trim());
+  if($("#togRemember").getAttribute("aria-pressed")==="true"){localStorage.setItem("ps_remember","1");localStorage.setItem("ps_key",$("#apiKey").value.trim());}
+  else{localStorage.setItem("ps_remember","0");localStorage.removeItem("ps_key");}
+}
+["style","model","quality","proxy","apiKey"].forEach(id=>{const el=$("#"+id);el&&el.addEventListener("change",persist);});
+function bindTog(id,after){const el=$(id);el.addEventListener("click",()=>{const v=el.getAttribute("aria-pressed")!=="true";el.setAttribute("aria-pressed",v);after&&after(v);});}
+bindTog("#togOverlay");bindTog("#togBorder");bindTog("#togRemember",persist);
+$("#eye").addEventListener("click",()=>{const i=$("#apiKey");i.type=i.type==="password"?"text":"password";});
+$("#clearKey").addEventListener("click",()=>{$("#apiKey").value="";localStorage.removeItem("ps_key");toast("已清除金鑰");});
+
+// photo upload + resize to <=1024 PNG base64
+const drop=$("#drop"),fileInput=$("#file");
+drop.addEventListener("click",()=>fileInput.click());
+["dragover","dragenter"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add("drag");}));
+["dragleave","drop"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove("drag");}));
+drop.addEventListener("drop",ev=>{const f=ev.dataTransfer.files[0];if(f)loadPhoto(f);});
+fileInput.addEventListener("change",ev=>{const f=ev.target.files[0];if(f)loadPhoto(f);});
+async function loadPhoto(f){
+  if(!f.type.startsWith("image/")){toast("請選圖片");return;}
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f);});
+  const cap=1024;const sc=Math.min(1,cap/Math.max(img.naturalWidth,img.naturalHeight));
+  const w=Math.round(img.naturalWidth*sc),h=Math.round(img.naturalHeight*sc);
+  const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);
+  const dataURL=c.toDataURL("image/png");
+  state.photoB64=dataURL.split(",")[1];
+  if(state.photoURL)URL.revokeObjectURL(state.photoURL);
+  state.photoURL=c.toDataURL("image/png");
+  drop.innerHTML=`<div class="photoPrev"><img src="${state.photoURL}"><div class="meta">照片已就緒 ✓<small>${w}×${h} · 點此可更換</small></div></div>`;
+}
+
+// sticker list
+function renderList(){
+  const list=$("#list");list.innerHTML="";
+  state.rows.forEach((r,i)=>{
+    const div=document.createElement("div");div.className="srow";
+    div.innerHTML=`<div class="thumb" data-thumb="${i}">${r.url?`<img src="${r.url}">`:`<span class="ph">${String(i+1).padStart(2,"0")}</span>`}</div>
+      <div class="ed"><input class="cap" data-cap="${i}" value="${esc(r.caption)}" placeholder="可愛文字"><input class="exp" data-exp="${i}" value="${esc(r.expr)}" placeholder="表情（英文較佳）">${r.error?`<span class="err">⚠ ${esc(r.error)}</span>`:""}</div>
+      <div><button class="mini go" data-go="${i}">生成</button></div>`;
+    list.appendChild(div);
+  });
+  $("#cnt").textContent=state.rows.length+" 張";
+  list.querySelectorAll("[data-cap]").forEach(el=>el.addEventListener("input",e=>state.rows[+el.dataset.cap].caption=e.target.value));
+  list.querySelectorAll("[data-exp]").forEach(el=>el.addEventListener("input",e=>state.rows[+el.dataset.exp].expr=e.target.value));
+  list.querySelectorAll("[data-go]").forEach(el=>el.addEventListener("click",()=>genOne(+el.dataset.go,true)));
+}
+function esc(s){return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+$("#rand").addEventListener("click",()=>{const pool=[...RANDOM_POOL].sort(()=>Math.random()-0.5);state.rows.forEach((r,i)=>r.caption=pool[i%pool.length]);renderList();toast("已換上隨機文字");});
+$("#resetTxt").addEventListener("click",()=>{state.rows.forEach((r,i)=>r.caption=DEFAULTS[i][0]);renderList();});
+
+// prompt + generation
+function buildPrompt(expr){
+  const style=$("#style").value.trim();
+  const overlay=$("#togOverlay").getAttribute("aria-pressed")==="true";
+  let p=`${style}. Expression: ${expr||"smiling"}. Single die-cut chat sticker, character centered, plain solid black background.`;
+  p+=overlay?" Do not render any text.":"";
+  return p;
+}
+function b64ToBlob(b64,type){const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type});}
+
+async function genOne(i,single){
+  const row=state.rows[i];if(!row)return;
+  const key=$("#apiKey").value.trim();if(!key){toast("請先填 API Key");return;}
+  if(!state.photoB64){toast("請先上傳照片");return;}
+  const thumb=document.querySelector(`[data-thumb="${i}"]`);
+  row.error=null;if(thumb)thumb.insertAdjacentHTML("beforeend",'<span class="spin"></span>');
+  try{
+    const payload={model:$("#model").value,prompt:buildPrompt(row.expr),size:"1024x1536",quality:$("#quality").value,background:"transparent",output_format:"png",n:1};
+    const proxy=$("#proxy").value.trim()||"/api/generate";
+    const res=await fetch(proxy,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apiKey:key,mode:"edit",imageB64:state.photoB64,payload})});
+    const data=await res.json().catch(()=>({error:{message:"回傳非 JSON（代理正確嗎？）"}}));
+    if(!res.ok)throw new Error(data.error?.message||("HTTP "+res.status));
+    const b64=data.data?.[0]?.b64_json;if(!b64)throw new Error("回傳沒有圖片");
+    const raw=b64ToBlob(b64,"image/png");
+    const overlay=$("#togOverlay").getAttribute("aria-pressed")==="true";
+    const sticker=await processSticker(raw, overlay?row.caption:null, PALETTE[i%PALETTE.length]);
+    row.sticker=sticker; // transparent bordered sticker canvas
+    if(row.url)URL.revokeObjectURL(row.url);
+    row.url=await canvasTileURL(sticker); // black tile preview
+  }catch(e){row.error=(e&&e.message)||"生成失敗";if(single)toast("⚠ "+row.error);}
+  finally{renderList();}
+}
+
+$("#genAll").addEventListener("click",async()=>{
+  if(!$("#apiKey").value.trim()){toast("請先填 API Key");return;}
+  if(!state.photoB64){toast("請先上傳照片");return;}
+  const btn=$("#genAll");btn.disabled=true;const old=btn.innerHTML;$("#progWrap").style.display="block";$("#prog").style.width="0%";
+  for(let i=0;i<state.rows.length;i++){
+    btn.innerHTML=`<span class="spin" style="position:static"></span>生成中 ${i+1}/${state.rows.length}`;
+    await genOne(i,false);$("#prog").style.width=Math.round((i+1)/state.rows.length*100)+"%";
+    await new Promise(r=>setTimeout(r,400));
+  }
+  btn.innerHTML=old;btn.disabled=false;
+  const ok=state.rows.filter(r=>r.sticker).length;
+  await buildSheet();
+  toast(`完成 ${ok}/${state.rows.length} 張`);
+});
+
+// ---------- processing ----------
+const TILE_W=460,TILE_H=560; // portrait cell
+async function processSticker(blob, caption, color){
+  const img=await blobToImage(blob);const W=img.naturalWidth,H=img.naturalHeight;
+  const c=document.createElement("canvas");c.width=W;c.height=H;const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+  // trim non-transparent
+  const d=ctx.getImageData(0,0,W,H).data;let mnx=W,mny=H,mxx=-1,mxy=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(d[(y*W+x)*4+3]>14){if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y;}}
+  if(mxx<0){mnx=0;mny=0;mxx=W-1;mxy=H-1;}
+  const bw=mxx-mnx+1,bh=mxy-mny+1;
+  let art=document.createElement("canvas");art.width=bw;art.height=bh;art.getContext("2d").drawImage(c,mnx,mny,bw,bh,0,0,bw,bh);
+  // white die-cut border via silhouette stamping
+  const border=$("#togBorder").getAttribute("aria-pressed")==="true";
+  let st=art;
+  if(border){const b=Math.max(6,Math.round(Math.max(bw,bh)*0.035));st=addBorder(art,b);}
+  // caption overlay
+  if(caption&&caption.trim())drawCaption(st,caption.trim(),color);
+  return st;
+}
+function whiteSil(src){const c=document.createElement("canvas");c.width=src.width;c.height=src.height;const x=c.getContext("2d");x.drawImage(src,0,0);x.globalCompositeOperation="source-in";x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);return c;}
+function addBorder(art,b){
+  const pad=Math.ceil(b)+2;const W=art.width+pad*2,H=art.height+pad*2;
+  const out=document.createElement("canvas");out.width=W;out.height=H;const ctx=out.getContext("2d");
+  const sil=whiteSil(art);
+  for(let a=0;a<360;a+=10){const dx=Math.cos(a*Math.PI/180)*b,dy=Math.sin(a*Math.PI/180)*b;ctx.drawImage(sil,pad+dx,pad+dy);}
+  for(let a=0;a<360;a+=10){const dx=Math.cos(a*Math.PI/180)*b*0.6,dy=Math.sin(a*Math.PI/180)*b*0.6;ctx.drawImage(sil,pad+dx,pad+dy);}
+  ctx.drawImage(sil,pad,pad);ctx.drawImage(art,pad,pad);
+  return out;
+}
+function drawCaption(canvas,text,color){
+  const ctx=canvas.getContext("2d");const W=canvas.width,H=canvas.height;
+  const lines=text.split(/\n/).slice(0,2);
+  let fs=Math.round(H*0.13);fs=Math.max(20,fs);
+  ctx.textBaseline="top";ctx.textAlign="left";ctx.font=`900 ${fs}px "Noto Sans TC",sans-serif`;
+  let mw=0;for(const l of lines)mw=Math.max(mw,ctx.measureText(l).width);
+  const limit=W*0.5;if(mw>limit){fs=Math.floor(fs*limit/mw);ctx.font=`900 ${fs}px "Noto Sans TC",sans-serif`;}
+  const x=Math.round(W*0.06),y=Math.round(H*0.05);ctx.lineJoin="round";
+  lines.forEach((l,i)=>{const yy=y+i*fs*1.1;
+    ctx.lineWidth=fs*0.36;ctx.strokeStyle="#fff";ctx.strokeText(l,x,yy);
+    ctx.lineWidth=fs*0.12;ctx.strokeStyle="rgba(0,0,0,.8)";ctx.strokeText(l,x,yy);
+    ctx.fillStyle=color;ctx.fillText(l,x,yy);});
+}
+function blobToImage(blob){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(blob);});}
+function tileOnBlack(st,cw,ch){
+  const c=document.createElement("canvas");c.width=cw;c.height=ch;const x=c.getContext("2d");
+  x.fillStyle="#000";x.fillRect(0,0,cw,ch);
+  const r=Math.min(cw*0.9/st.width,ch*0.9/st.height);const nw=st.width*r,nh=st.height*r;
+  x.drawImage(st,(cw-nw)/2,(ch-nh)/2,nw,nh);return c;
+}
+function canvasTileURL(st){return new Promise(res=>{tileOnBlack(st,TILE_W,TILE_H).toBlob(b=>res(URL.createObjectURL(b)),"image/png");});}
+
+// ---------- compose 4x4 sheet ----------
+async function buildSheet(){
+  const done=state.rows.filter(r=>r.sticker);
+  if(!done.length){return;}
+  const cols=4,rows=4;const sheet=document.createElement("canvas");
+  sheet.width=cols*TILE_W;sheet.height=rows*TILE_H;const ctx=sheet.getContext("2d");
+  ctx.fillStyle="#000";ctx.fillRect(0,0,sheet.width,sheet.height);
+  state.rows.forEach((r,i)=>{if(!r.sticker)return;const c=i%cols,rr=Math.floor(i/cols);
+    const tile=tileOnBlack(r.sticker,TILE_W,TILE_H);ctx.drawImage(tile,c*TILE_W,rr*TILE_H);});
+  state.sheetBlob=await new Promise(res=>sheet.toBlob(res,"image/png"));
+  $("#sheetImg").src=URL.createObjectURL(state.sheetBlob);
+  $("#sheetWrap").style.display="block";
+  $("#sheetWrap").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+// ---------- downloads ----------
+function dl(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);}
+$("#dlSheet").addEventListener("click",()=>{if(state.sheetBlob)dl(state.sheetBlob,"sticker_sheet_4x4.png");else toast("還沒有貼圖表");});
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zipStore(files){const enc=new TextEncoder();const chunks=[],central=[];let off=0;
+  const u16=v=>new Uint8Array([v&255,(v>>8)&255]);const u32=v=>new Uint8Array([v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255]);
+  const cat=a=>{let n=0;for(const x of a)n+=x.length;const o=new Uint8Array(n);let p=0;for(const x of a){o.set(x,p);p+=x.length;}return o;};
+  for(const f of files){const nm=enc.encode(f.name),da=f.data,crc=crc32(da);
+    const lh=cat([u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(da.length),u32(da.length),u16(nm.length),u16(0),nm]);chunks.push(lh,da);
+    central.push(cat([u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(da.length),u32(da.length),u16(nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off),nm]));off+=lh.length+da.length;}
+  const cd=cat(central);const eo=cat([u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(cd.length),u32(off),u16(0)]);
+  return new Blob([...chunks,cd,eo],{type:"application/zip"});}
+$("#dlZip").addEventListener("click",async()=>{
+  const done=state.rows.map((r,i)=>({r,i})).filter(o=>o.r.sticker);if(!done.length){toast("還沒有可下載的圖");return;}
+  const btn=$("#dlZip");const old=btn.innerHTML;btn.innerHTML='<span class="spin" style="position:static"></span>打包中';btn.disabled=true;
+  const files=[];let n=0;
+  for(const {r} of done){n++;const tile=tileOnBlack(r.sticker,TILE_W,TILE_H);const blob=await new Promise(res=>tile.toBlob(res,"image/png"));files.push({name:`sticker_${String(n).padStart(2,"0")}.png`,data:new Uint8Array(await blob.arrayBuffer())});}
+  dl(zipStore(files),"stickers_16.zip");btn.innerHTML=old;btn.disabled=false;toast("ZIP 已下載");
+});
+
+// init
+function init(){loadSettings();state.rows=DEFAULTS.map(([caption,expr])=>({caption,expr,sticker:null,url:null,error:null}));renderList();}
+init();
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
